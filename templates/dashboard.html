@@ -12,102 +12,66 @@
         </a>
     </div>
 
-    <!-- Dashboard Statistics -->
+    <!-- Dashboard -->
     <div class="card shadow mb-4">
         <div class="card-body">
-
-            <h4>My Dashboard</h4>
-
+            <h4>Dashboard</h4>
             <hr>
 
-            <p>Total Tasks: {{ total_tasks }}</p>
-            <p>Completed Tasks: {{ completed_tasks }}</p>
-            <p>Pending Tasks: {{ pending_tasks }}</p>
+            <p><b>Total Tasks:</b> {{ total_tasks }}</p>
+            <p><b>Completed:</b> {{ completed_tasks }}</p>
+            <p><b>Pending:</b> {{ pending_tasks }}</p>
+        </div>
+    </div>
+<div class="card shadow mb-4">
+    <div class="card-body">
 
+        <h5>Task Progress</h5>
+
+        <div class="progress" style="height:25px;">
+
+            <div class="progress-bar bg-success"
+                 role="progressbar"
+                 style="width: {{ progress }}%;"
+                 aria-valuenow="{{ progress }}"
+                 aria-valuemin="0"
+                 aria-valuemax="100">
+
+                {{ progress }}%
+
+            </div>
+
+        </div>
+
+    </div>
+</div>
+    <div class="row">
+
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-body">
+                <h5>Task Status</h5>
+                <canvas id="statusChart"></canvas>
+            </div>
         </div>
     </div>
 
-    <!-- Add Task Form -->
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-body">
+                <h5>Tasks by Category</h5>
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+</div>
+    <!-- Add Task -->
     <div class="card shadow mb-4">
+        <div class="card-header">
+            <h4>Add New Task</h4>
+        </div>
 
-    <div class="card-body">
-
-        <h4>My Dashboard</h4>
-
-        <hr>
-
-        <p>Total Tasks: {{ total_tasks }}</p>
-
-        <p>Completed Tasks: {{ completed_tasks }}</p>
-
-        <p>Pending Tasks: {{ pending_tasks }}</p>
-
-    </div>
-
-</div>
-
-    <td>
-
-
-        <a href="{{ url_for('main.complete_task', id=task.id) }}"
-           class="btn btn-success btn-sm">
-           ✓
-        </a>
-
-        <a href="{{ url_for('main.edit_task', id=task.id) }}"
-           class="btn btn-warning btn-sm">
-           Edit
-        </a>
-
-        <a href="{{ url_for('main.delete_task', id=task.id) }}"
-           class="btn btn-danger btn-sm"
-           onclick="return confirm('Delete this task?')">
-           Delete
-        </a>
-
-    </td>
-
-</tr>
-<tbody>
-
-{% for task in tasks %}
-<tr>
-
-    <td>{{ task.title }}</td>
-    <td>{{ task.category }}</td>
-    <td>{{ task.priority }}</td>
-    <td>{{ task.due_date }}</td>
-
-    <td>
-        {% if task.completed %}
-            Completed
-        {% else %}
-            Pending
-        {% endif %}
-    </td>
-
-    <td>
-        <a href="#" class="btn btn-success btn-sm">✓</a>
-        <a href="#" class="btn btn-warning btn-sm">Edit</a>
-        <a href="#" class="btn btn-danger btn-sm">Delete</a>
-    </td>
-
-</tr>
-{% endfor %}
-
-</tbody>
-            
-
-        </table>
-
-        {% else %}
-
-        <p class="text-center">No tasks added yet.</p>
-
-        {% endif %}
-
-    </div>
-</div>
         <div class="card-body">
 
             <form method="POST" action="{{ url_for('main.add_task') }}">
@@ -123,6 +87,7 @@
                         <option>Work</option>
                         <option>Study</option>
                         <option>Personal</option>
+                        <option>Shopping</option>
                     </select>
                 </div>
 
@@ -130,7 +95,7 @@
                     <label>Priority</label>
                     <select name="priority" class="form-control">
                         <option>High</option>
-                        <option>Medium</option>
+                        <option selected>Medium</option>
                         <option>Low</option>
                     </select>
                 </div>
@@ -148,7 +113,209 @@
 
         </div>
     </div>
+    <div class="card shadow mb-4">
+    <div class="card-body">
+
+        <form method="GET" action="{{ url_for('main.dashboard') }}">
+
+            <div class="input-group">
+
+                <input
+                    type="text"
+                    name="search"
+                    class="form-control"
+                    placeholder="Search Tasks..."
+                    value="{{ search }}">
+
+                <button class="btn btn-primary">
+                    Search
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+    <!-- Task List -->
+<div class="card shadow">
+    <div class="card-header">
+        <div class="mb-3">
+
+    <a href="{{ url_for('main.export_pdf') }}"
+       class="btn btn-danger">
+
+        Export PDF
+
+    </a>
+
+    <a href="{{ url_for('main.export_excel') }}"
+       class="btn btn-success">
+
+        Export Excel
+
+    </a>
+
+</div>
+        <h4>My Tasks</h4>
+    </div>
+
+    <div class="card-body">
+
+        {% if tasks %}
+
+        <table class="table table-bordered">
+
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+            {% for task in tasks %}
+
+            <tr>
+
+                <td>{{ task.title }}</td>
+
+                <td>{{ task.category }}</td>
+
+                <td>{{ task.priority }}</td>
+
+                <td>
+
+                    {% if task.due_date %}
+
+                        {% if task.due_date < today %}
+                            <span class="badge bg-danger">Overdue</span>
+
+                        {% elif task.due_date == today %}
+                            <span class="badge bg-warning text-dark">
+                                Due Today
+                            </span>
+
+                        {% else %}
+                            {{ task.due_date }}
+                        {% endif %}
+
+                    {% else %}
+                        -
+                    {% endif %}
+
+                </td>
+
+                <td>
+
+                    {% if task.completed %}
+                        <span class="badge bg-success">Completed</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Pending</span>
+                    {% endif %}
+
+                </td>
+
+                <td>
+
+                    <a href="{{ url_for('main.complete_task', id=task.id) }}"
+                       class="btn btn-success btn-sm">
+                        ✓
+                    </a>
+
+                    <a href="{{ url_for('main.edit_task', id=task.id) }}"
+                       class="btn btn-warning btn-sm">
+                        Edit
+                    </a>
+
+                    <a href="{{ url_for('main.delete_task', id=task.id) }}"
+                       class="btn btn-danger btn-sm"
+                       onclick="return confirm('Delete this task?')">
+                        Delete
+                    </a>
+
+                </td>
+
+            </tr>
+            <div class="col-md-3 mb-2">
+
+<select name="sort" class="form-control">
+
+<option value="">Sort By</option>
+
+<option value="newest"
+{% if sort=="newest" %}selected{% endif %}>
+Newest
+</option>
+
+<option value="oldest"
+{% if sort=="oldest" %}selected{% endif %}>
+Oldest
+</option>
+
+<option value="due"
+{% if sort=="due" %}selected{% endif %}>
+Due Date
+</option>
+
+<option value="high"
+{% if sort=="high" %}selected{% endif %}>
+High Priority
+</option>
+
+</select>
 
 </div>
 
+            {% endfor %}
+
+            </tbody>
+
+        </table>
+
+        {% else %}
+
+        <p class="text-center">No tasks found.</p>
+
+        {% endif %}
+
+    </div>
+</div>
+
+</div>
+<script>
+
+new Chart(document.getElementById("statusChart"),{
+    type:"pie",
+    data:{
+        labels:["Completed","Pending"],
+        datasets:[{
+            data:[{{ completed_tasks }},{{ pending_tasks }}]
+        }]
+    }
+});
+
+new Chart(document.getElementById("categoryChart"),{
+    type:"bar",
+    data:{
+        labels:["Work","Study","Personal","Shopping"],
+        datasets:[{
+            label:"Tasks",
+            data:[
+                {{ work }},
+                {{ study }},
+                {{ personal }},
+                {{ shopping }}
+            ]
+        }]
+    }
+});
+
+</script>
 {% endblock %}

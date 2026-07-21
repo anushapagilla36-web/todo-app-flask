@@ -1,6 +1,6 @@
 from flask_login import UserMixin
 from extensions import db, login_manager
-
+from datetime import datetime
 
 # -----------------------------
 # User Loader
@@ -59,13 +59,9 @@ class Task(db.Model):
         default="Personal"
     )
 
-    priority = db.Column(
-        db.String(20),
-        default="Medium"
-    )
-
     due_date = db.Column(
-        db.String(20)
+        db.Date,
+        nullable=True
     )
 
     completed = db.Column(
@@ -73,14 +69,13 @@ class Task(db.Model):
         default=False
     )
 
-    favorite = db.Column(
-        db.Boolean,
-        default=False
+    created_at = db.Column(
+        db.DateTime,
+        default=datetime.utcnow
     )
-
-    reminder_sent = db.Column(
-        db.Boolean,
-        default=False
+    priority = db.Column(
+    db.String(20),
+    default="Medium"
     )
 
     user_id = db.Column(

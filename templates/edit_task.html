@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container mt-4">
+
+    <div class="card shadow">
+
+        <div class="card-header bg-warning text-dark">
+            <h3>Edit Task</h3>
+        </div>
+
+        <div class="card-body">
+
+            <form method="POST">
+
+                <div class="mb-3">
+                    <label>Task Title</label>
+                    <input
+                        type="text"
+                        name="title"
+                        class="form-control"
+                        value="{{ task.title }}"
+                        required>
+                </div>
+
+                <div class="mb-3">
+                    <label>Category</label>
+
+                    <select name="category" class="form-control">
+
+                        <option {% if task.category=="Work" %}selected{% endif %}>Work</option>
+
+                        <option {% if task.category=="Study" %}selected{% endif %}>Study</option>
+
+                        <option {% if task.category=="Personal" %}selected{% endif %}>Personal</option>
+
+                        <option {% if task.category=="Shopping" %}selected{% endif %}>Shopping</option>
+
+                    </select>
+
+                </div>
+
+                <div class="mb-3">
+                    <label>Priority</label>
+
+                    <select name="priority" class="form-control">
+
+                        <option value="High"
+                        {% if task.priority=="High" %}selected{% endif %}>
+                        High
+                        </option>
+
+                        <option value="Medium"
+                        {% if task.priority=="Medium" %}selected{% endif %}>
+                        Medium
+                        </option>
+
+                        <option value="Low"
+                        {% if task.priority=="Low" %}selected{% endif %}>
+                        Low
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="mb-3">
+                    <label>Due Date</label>
+
+                    <input
+                        type="date"
+                        name="due_date"
+                        class="form-control"
+                        value="{{ task.due_date }}">
+                </div>
+
+                <button class="btn btn-success">
+                    Update Task
+                </button>
+
+                <a href="{{ url_for('main.dashboard') }}"
+                   class="btn btn-secondary">
+                    Cancel
+                </a>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
