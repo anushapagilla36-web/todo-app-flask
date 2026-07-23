@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual Environment
+venv/
+.env
+
+# Flask
+instance/
+*.db
+
+# VS Code
+.vscode/
+
+# PyCharm
+.idea/
+
+# Uploads
+static/uploads/
+
+# Logs
+*.log
+
+# OS Files
+Thumbs.db
+.DS_Store
