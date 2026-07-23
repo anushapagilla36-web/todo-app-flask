@@ -40,46 +40,24 @@ class User(UserMixin, db.Model):
         lazy=True,
         cascade="all, delete"
     )
-
+    profile_pic = db.Column(db.String(255), nullable=True)
+    phone = db.Column(db.String(20), nullable=True)
+    bio = db.Column(db.String(300), nullable=True)
 
 # -----------------------------
 # Task Model
 # -----------------------------
 class Task(db.Model):
-
     id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200))
+    description = db.Column(db.Text)
+    category = db.Column(db.String(50))
+    category = db.Column(db.String(50))
+    priority = db.Column(db.String(20))
+    due_date = db.Column(db.Date)
+    completed = db.Column(db.Boolean, default=False)
+    pinned = db.Column(db.Boolean, default=False)
+    
+    attachment = db.Column(db.String(255), nullable=True)
 
-    title = db.Column(
-        db.String(200),
-        nullable=False
-    )
-
-    category = db.Column(
-        db.String(50),
-        default="Personal"
-    )
-
-    due_date = db.Column(
-        db.Date,
-        nullable=True
-    )
-
-    completed = db.Column(
-        db.Boolean,
-        default=False
-    )
-
-    created_at = db.Column(
-        db.DateTime,
-        default=datetime.utcnow
-    )
-    priority = db.Column(
-    db.String(20),
-    default="Medium"
-    )
-
-    user_id = db.Column(
-        db.Integer,
-        db.ForeignKey("user.id"),
-        nullable=False
-    )
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"))

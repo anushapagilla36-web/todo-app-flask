@@ -2,15 +2,23 @@ from flask import send_file
 from reportlab.pdfgen import canvas
 from openpyxl import Workbook
 import io
+from sqlalchemy import func
+from werkzeug.utils import secure_filename
+from flask import current_app
+import os
 from datetime import datetime, date
 from flask import (
+    Blueprint,
     render_template,
     request,
     redirect,
     url_for,
-    flash
+    flash,
+    current_app,
+    abort,
+    send_from_directory
 )
-
+from flask import send_from_directory
 from flask_login import (
     login_user,
     logout_user,
@@ -71,30 +79,25 @@ def register():
 # -----------------------------
 # Login
 # -----------------------------
+from flask_login import current_user
+
 @main.route("/login", methods=["GET", "POST"])
 def login():
 
-    if request.method == "POST":
+    if current_user.is_authenticated:
+        return redirect(url_for("main.dashboard"))
 
+    if request.method == "POST":
         email = request.form["email"]
         password = request.form["password"]
 
-        print("Email:", email)
-
         user = User.query.filter_by(email=email).first()
-
-        print("User:", user)
-
-        if user:
-            print("Stored Password:", user.password)
-            print("Password Match:", check_password_hash(user.password, password))
 
         if user and check_password_hash(user.password, password):
             login_user(user)
-            print("Login Success")
+            flash("Login successful!", "success")
             return redirect(url_for("main.dashboard"))
 
-        print("Login Failed")
         flash("Invalid Email or Password", "danger")
 
     return render_template("login.html")
@@ -123,7 +126,6 @@ def dashboard():
     if priority:
         query = query.filter_by(priority=priority)
 
-    # Sorting
     if sort == "newest":
         query = query.order_by(Task.id.desc())
 
@@ -136,61 +138,110 @@ def dashboard():
     elif sort == "high":
         query = query.order_by(Task.priority.desc())
 
-    tasks = query.all()
+    tasks = query.order_by(Task.pinned.desc(), Task.id.desc()).all()
 
     total_tasks = len(tasks)
-
     completed_tasks = len([t for t in tasks if t.completed])
-
     pending_tasks = total_tasks - completed_tasks
 
     progress = 0
     if total_tasks > 0:
         progress = int((completed_tasks / total_tasks) * 100)
-    work = Task.query.filter_by(
+
+    # Category statistics
+    category_data = (
+        db.session.query(Task.category, func.count(Task.id))
+        .filter(Task.user_id == current_user.id)
+        .group_by(Task.category)
+        .all()
+    )
+
+    category_labels = [row[0] for row in category_data]
+    category_counts = [row[1] for row in category_data]
+    category_data = (
+    db.session.query(Task.category, func.count(Task.id))
+    .filter(Task.user_id == current_user.id)
+    .group_by(Task.category)
+    .all()
+    )
+
+    category_labels = [item[0] for item in category_data]
+    category_counts = [item[1] for item in category_data]
+    from datetime import date
+
+    total_tasks = len(tasks)
+    completed_tasks = len([t for t in tasks if t.completed])
+    pending_tasks = len([t for t in tasks if not t.completed])
+
+    overdue_tasks = len([
+    t for t in tasks
+    if t.due_date and t.due_date < date.today() and not t.completed
+   ])
+    notification_count = overdue_tasks + len([
+    t for t in tasks
+    if t.due_date == date.today() and not t.completed
+])
+    total_tasks = Task.query.filter_by(user_id=current_user.id).count()
+
+    completed_tasks = Task.query.filter_by(
     user_id=current_user.id,
-    category="Work"
+    completed=True
     ).count()
 
-    study = Task.query.filter_by(
+    pending_tasks = Task.query.filter_by(
     user_id=current_user.id,
-    category="Study"
+    completed=False
     ).count()
 
-    personal = Task.query.filter_by(
-    user_id=current_user.id,
-    category="Personal"
+    overdue_tasks = Task.query.filter(
+        Task.user_id == current_user.id,
+        Task.completed == False,
+        Task.due_date < date.today()
     ).count()
 
-    shopping = Task.query.filter_by(
-    user_id=current_user.id,
-    category="Shopping"
-    ).count()
+    progress = 0
+    if total_tasks:
+       progress = int((completed_tasks / total_tasks) * 100)
+       from datetime import date
+
+       today = date.today()
+
+       total_tasks = len(tasks)
+
+       completed_tasks = sum(task.completed for task in tasks)
+
+       pending_tasks = total_tasks - completed_tasks
+
+       overdue_tasks = sum(
+       1
+    for task in tasks
+    if task.due_date and task.due_date < today and not task.completed
+)
     return render_template(
         "dashboard.html",
         tasks=tasks,
+        today=date.today(),
         total_tasks=total_tasks,
         completed_tasks=completed_tasks,
         pending_tasks=pending_tasks,
-        progress=progress,
-        today=date.today(),
+        overdue_tasks=overdue_tasks,
+        notification_count=notification_count,
         search=search,
-        category=category,
-        priority=priority,
-        sort=sort,
-        work=work,
-        study=study,
-        personal=personal,
-        shopping=shopping,
-    ) 
+        progress=progress
+)
+    
 # -----------------------------
 # Add Task
 # -----------------------------
+from werkzeug.utils import secure_filename
+import os
+
 @main.route("/add_task", methods=["POST"])
 @login_required
 def add_task():
 
     title = request.form["title"]
+    description = request.form.get("description")
     category = request.form["category"]
     priority = request.form["priority"]
 
@@ -201,17 +252,25 @@ def add_task():
     else:
         due_date = None
 
-    task = Task(
-        title=title,
-        category=category,
-        priority=priority,
-        due_date=due_date,
-        user_id=current_user.id
-    )
+    # Handle file upload
+    file = request.files.get("attachment")
+    filename = None
 
+    if file and file.filename:
+        filename = secure_filename(file.filename)
+        file.save(os.path.join(current_app.config["UPLOAD_FOLDER"], filename))
+    task = Task(
+    title=title,
+    description=description,
+    category=category,
+    priority=priority,
+    due_date=due_date,
+    attachment=filename,
+    user_id=current_user.id
+)
     db.session.add(task)
     db.session.commit()
-
+    
     flash("Task Added Successfully!", "success")
 
     return redirect(url_for("main.dashboard"))
@@ -266,6 +325,8 @@ def delete_task(id):
 
     flash("Task deleted successfully!", "success")
 
+    flash("Task deleted!", "danger")
+
     return redirect(url_for("main.dashboard"))
 # -----------------------------
 # Edit Task
@@ -279,19 +340,28 @@ def edit_task(id):
     if request.method == "POST":
 
         task.title = request.form["title"]
+        task.title = request.form["title"]
+        task.description = request.form["description"]
         task.category = request.form["category"]
         task.priority = request.form["priority"]
 
+        due_date = request.form.get("due_date")
+
+        if due_date:
+            task.due_date = datetime.strptime(due_date, "%Y-%m-%d").date()
+        else:
+            task.due_date = None
+
         db.session.commit()
 
-        flash("Task Updated Successfully!", "success")
+        flash("Task Updated!", "success")
+
+        flash("Task updated!", "info")
+
 
         return redirect(url_for("main.dashboard"))
 
-    return render_template(
-        "edit_task.html",
-        task=task
-    )
+    return render_template("edit_task.html", task=task)
 @main.route("/export/pdf")
 @login_required
 def export_pdf():
@@ -376,4 +446,136 @@ def export_excel():
         as_attachment=True,
         download_name="tasks.xlsx",
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+@main.route("/pin/<int:id>")
+@login_required
+def pin_task(id):
+    task = Task.query.get_or_404(id)
+
+    if task.user_id != current_user.id:
+        abort(403)
+
+    task.pinned = not task.pinned
+    db.session.commit()
+
+    return redirect(url_for("main.dashboard"))
+
+@main.route("/download/<filename>")
+@login_required
+def download_file(filename):
+
+    path = os.path.join(current_app.config["UPLOAD_FOLDER"], filename)
+
+    if not os.path.exists(path):
+        abort(404)
+
+    image_extensions = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+
+    return send_from_directory(
+        current_app.config["UPLOAD_FOLDER"],
+        filename,
+        as_attachment=not filename.lower().endswith(image_extensions)
+    )
+@main.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+
+    if request.method == "POST":
+
+        current_user.name = request.form["name"]
+        current_user.email = request.form["email"]
+        current_user.phone = request.form["phone"]
+        current_user.bio = request.form["bio"]
+
+        file = request.files.get("profile_pic")
+
+        if file and file.filename:
+            filename = secure_filename(file.filename)
+            file.save(os.path.join(current_app.config["UPLOAD_FOLDER"], filename))
+            current_user.profile_pic = filename
+
+        db.session.commit()
+
+        flash("Profile Updated Successfully!", "success")
+
+        return redirect(url_for("main.profile"))
+
+    return render_template("profile.html")
+from werkzeug.security import check_password_hash, generate_password_hash
+
+@main.route("/change_password", methods=["GET", "POST"])
+@login_required
+def change_password():
+
+    if request.method == "POST":
+
+        current_password = request.form["current_password"]
+        new_password = request.form["new_password"]
+        confirm_password = request.form["confirm_password"]
+
+        if not check_password_hash(current_user.password, current_password):
+            flash("Current password is incorrect.", "danger")
+            return redirect(url_for("main.change_password"))
+
+        if new_password != confirm_password:
+            flash("Passwords do not match.", "danger")
+            return redirect(url_for("main.change_password"))
+
+        current_user.password = generate_password_hash(new_password)
+
+        db.session.commit()
+
+        flash("Password changed successfully!", "success")
+
+        return redirect(url_for("main.profile"))
+
+    return render_template("change_password.html")
+@main.route("/notifications")
+@login_required
+def notifications():
+
+    today = date.today()
+
+    due_today = Task.query.filter(
+        Task.user_id == current_user.id,
+        Task.completed == False,
+        Task.due_date == today
+    ).all()
+
+    overdue = Task.query.filter(
+        Task.user_id == current_user.id,
+        Task.completed == False,
+        Task.due_date < today
+    ).all()
+
+    return render_template(
+        "notifications.html",
+        due_today=due_today,
+        overdue=overdue
+    )
+@main.route("/calendar")
+@login_required
+def calendar():
+
+    tasks = Task.query.filter_by(user_id=current_user.id).all()
+
+    events.append({
+       "title": task.title,
+        "start": task.due_date.strftime("%Y-%m-%d"),
+         "color":
+        "#dc3545" if task.priority == "High"
+        else "#ffc107" if task.priority == "Medium"
+        else "#198754"
+})
+
+    for task in tasks:
+        if task.due_date:
+            events.append({
+                "title": task.title,
+                "start": task.due_date.strftime("%Y-%m-%d")
+            })
+
+    return render_template(
+        "calendar.html",
+        events=events
     )

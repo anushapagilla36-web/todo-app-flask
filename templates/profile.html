@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container mt-5">
+
+    <div class="card shadow-lg">
+
+        <div class="card-header bg-primary text-white">
+            <h3>👤 My Profile</h3>
+        </div>
+
+        <div class="card-body">
+
+            <form method="POST" enctype="multipart/form-data">
+
+                <div class="text-center mb-4">
+
+                    {% if current_user.profile_pic %}
+
+                        <img src="{{ url_for('static',
+                        filename='uploads/' + current_user.profile_pic) }}"
+                        class="rounded-circle"
+                        width="150"
+                        height="150"
+                        style="object-fit:cover;">
+
+                    {% else %}
+
+                        <img src="https://via.placeholder.com/150"
+                        class="rounded-circle">
+
+                    {% endif %}
+
+                </div>
+
+                <div class="mb-3">
+                    <label>Name</label>
+                    <input type="text"
+                           name="name"
+                           class="form-control"
+                           value="{{ current_user.name }}">
+                </div>
+
+                <div class="mb-3">
+                    <label>Email</label>
+                    <input type="email"
+                           name="email"
+                           class="form-control"
+                           value="{{ current_user.email }}">
+                </div>
+
+                <div class="mb-3">
+                    <label>Phone</label>
+                    <input type="text"
+                           name="phone"
+                           class="form-control"
+                           value="{{ current_user.phone or '' }}">
+                </div>
+
+                <div class="mb-3">
+                    <label>Bio</label>
+                    <textarea
+                        name="bio"
+                        class="form-control"
+                        rows="3">{{ current_user.bio or '' }}</textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label>Profile Picture</label>
+                    <input type="file"
+                           name="profile_pic"
+                           class="form-control">
+                </div>
+
+                <button class="btn btn-success">
+                    💾 Update Profile
+                </button>
+<a href="{{ url_for('main.change_password') }}"
+   class="btn btn-warning">
+    🔒 Change Password
+</a>
+                <a href="{{ url_for('main.dashboard') }}"
+                   class="btn btn-secondary">
+                    ← Dashboard
+                </a>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

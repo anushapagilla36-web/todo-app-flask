@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container mt-4">
+
+<h2>🔔 Notifications</h2>
+
+<hr>
+
+<h4 class="text-danger">Overdue Tasks</h4>
+
+{% if overdue %}
+
+<ul class="list-group mb-4">
+
+{% for task in overdue %}
+
+<li class="list-group-item list-group-item-danger">
+
+<strong>{{ task.title }}</strong>
+
+<br>
+
+Due: {{ task.due_date }}
+
+</li>
+
+{% endfor %}
+
+</ul>
+
+{% else %}
+
+<div class="alert alert-success">
+
+No overdue tasks.
+
+</div>
+
+{% endif %}
+
+<h4 class="text-warning">
+
+Today's Tasks
+
+</h4>
+
+{% if due_today %}
+
+<ul class="list-group">
+
+{% for task in due_today %}
+
+<li class="list-group-item list-group-item-warning">
+
+{{ task.title }}
+
+</li>
+
+{% endfor %}
+
+</ul>
+
+{% else %}
+
+<div class="alert alert-info">
+
+No tasks due today.
+
+</div>
+
+{% endif %}
+
+</div>
+
+{% endblock %}
